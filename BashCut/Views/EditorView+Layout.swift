@@ -31,8 +31,8 @@ enum EditorLayout {
 
     /// The smallest content size: the editor column, plus the agent column beside it. The Inspector sits beside the
     /// viewer, inside the editor column.
-    static func minSize(agentColumn: Bool) -> CGSize {
-        CGSize(width: editorMinWidth + (agentColumn ? rightColumnWidth + 1 : 0), height: minHeight)
+    static func minSize(agentColumn: Bool, agentWidth: Double = rightColumnWidth) -> CGSize {
+        CGSize(width: editorMinWidth + (agentColumn ? agentWidth + 1 : 0), height: minHeight)
     }
 
     static let sidePaneBackground = Color(red: 0.045, green: 0.05, blue: 0.06)
@@ -45,11 +45,15 @@ enum EditorLayout {
 extension EditorView {
     var inspectorPane: some View {
         InspectorView(document: document, formatMenu: AnyView(formatMenu), platformMenu: AnyView(platformMenu))
-            .frame(width: columnWidth).clipped().background(EditorLayout.sidePaneBackground)
+            .frame(width: inspectorWidth).clipped().background(EditorLayout.sidePaneBackground)
     }
+    /// The Inspector: dragged between 260 and 500 pt from its left edge; without a drag the standard column width.
+    var inspectorWidth: Double { min(max(inspectorDragWidth ?? columnWidth, 260), 500) }
     var agentPane: some View {
-        AgentDockView(model: document.agents).frame(width: columnWidth).clipped().background(EditorLayout.sidePaneBackground)
+        AgentDockView(model: document.agents).frame(width: agentWidth).clipped().background(EditorLayout.sidePaneBackground)
     }
+    /// The agent column: dragged between 300 and 800 pt from its left edge; without a drag the same as the Inspector.
+    var agentWidth: Double { min(max(agentDragWidth ?? columnWidth, 300), 800) }
     var columnWidth: Double { EditorLayout.rightColumnWidth(window: windowWidth) }
     /// The Inspector sits beside the viewer and the timeline spans the editor's width under it (design 7b).
     var inspectorColumn: Bool { document.ui.inspectorShown }
@@ -111,7 +115,7 @@ extension EditorView {
                 .overlay { PluginDockedViewHost(document: document) }
                 .frame(minWidth: EditorLayout.viewerMinWidth, maxWidth: .infinity).clipped()
                 if inspectorColumn {
-                    Divider()
+                    AgentResizeHandle(width: $inspectorDragWidth, current: inspectorWidth)
                     inspectorPane
                 }
             }.frame(minHeight: EditorLayout.paneMinHeight).disabled(document.busy)
@@ -160,5 +164,33 @@ struct WindowMinSize: NSViewRepresentable {
             }
             window.setFrame(frame, display: true, animate: false)
         }
+    }
+}
+
+/// The edge between the editor and the agent column: drag it to resize the column.
+struct AgentResizeHandle: View {
+    @Binding var width: Double?
+    let current: Double
+    @State private var start: Double?
+    @State private var hovering = false
+
+    var body: some View {
+        Rectangle().fill(hovering || start != nil ? Color.accentColor.opacity(0.6) : Color.primary.opacity(0.12))
+            .frame(width: 1)
+            .overlay {
+                Color.clear.frame(width: 9).contentShape(Rectangle())
+                    .onHover { inside in
+                        hovering = inside
+                        if inside { NSCursor.resizeLeftRight.push() } else { NSCursor.pop() }
+                    }
+                    .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                        .onChanged { drag in
+                            start = start ?? current
+                            width = (start ?? current) - drag.translation.width
+                        }
+                        .onEnded { _ in start = nil })
+                    .help("Drag to resize the panel")
+                    .accessibilityLabel("Resize the panel")
+            }
     }
 }
