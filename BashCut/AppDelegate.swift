@@ -31,7 +31,10 @@ import SwiftUI
         window.styleMask.insert(.fullSizeContentView)
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
-        window.contentView = NSHostingView(rootView: EditorView(document: document))
+        let hosting = NSHostingView(rootView: EditorView(document: document))
+        // SwiftUI's own min/max content size would clamp the window (it could not be resized); `WindowMinSize` sets the minimum.
+        hosting.sizingOptions = []
+        window.contentView = hosting
         window.delegate = self
         window.center()
         window.makeKeyAndOrderFront(nil)

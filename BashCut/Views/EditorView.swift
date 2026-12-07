@@ -15,6 +15,8 @@ struct EditorView: View {
     @State var showRailMore = false
     /// The editor's width, for the right column's width (340 from 1680 pt, 300 below).
     @State var windowWidth = 1280.0
+    @State var agentDragWidth: Double?
+    @State var inspectorDragWidth: Double?
     var body: some View {
         VStack(spacing: 0) {
             toolbar
@@ -35,9 +37,8 @@ struct EditorView: View {
                 if document.ui.showAgentDock {
                     HStack(spacing: 0) {
                         welcome
-                        Divider()
-                        AgentDockView(model: document.agents)
-                            .frame(width: EditorLayout.rightColumnWidth(window: windowWidth)).clipped()
+                        AgentResizeHandle(width: $agentDragWidth, current: agentWidth)
+                        AgentDockView(model: document.agents).frame(width: agentWidth).clipped()
                     }.frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     welcome.frame(maxWidth: .infinity)
@@ -48,7 +49,7 @@ struct EditorView: View {
                 HStack(spacing: 0) {
                     editorColumn
                     if agentColumn {
-                        Divider()
+                        AgentResizeHandle(width: $agentDragWidth, current: agentWidth)
                         agentPane
                     }
                 }
@@ -203,7 +204,7 @@ struct EditorView: View {
         }
     }
     private func runDoctor() { Task { await document.runDoctor() } }
-    private var minSize: CGSize { EditorLayout.minSize(agentColumn: agentColumn || (document.fileURL == nil && document.ui.showAgentDock)) }
+    private var minSize: CGSize { EditorLayout.minSize(agentColumn: agentColumn || (document.fileURL == nil && document.ui.showAgentDock), agentWidth: agentWidth) }
     var timelineToolbar: some View { TimelineToolbar(document: document) }
     private var review: some View {
         VStack(alignment: .leading, spacing: 12) {
